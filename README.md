@@ -5,14 +5,13 @@
 - main: The latest code from the git master branch
 - latest: The latest release version (currently 8.0)
 - 8.0: The latest 8.0 patch release
-- 7.0: The latest 7.0 patch release
 
 Specific version tags also exist for versions 4.1.5 and newer.
 
 Examples:
 
     docker pull jasonish/suricata:latest
-    docker pull jasonish/suricata:7.0.11
+    docker pull jasonish/suricata:8.0.9
 
 Tags without an architecture like `amd64` or `arm64v8` are multi-architecture
 image manifests. For the most part Docker will do the right thing, however if
@@ -239,15 +238,15 @@ If all you want to do is build an x86_64 image, the following commands
 should work:
 
 ```
-cd 7.0
-docker build --build-arg=$(cat VERSION) -f Dockerfile.amd64 .
+cd 8.0
+docker build --build-arg VERSION="$(cat VERSION)" -f Dockerfile.amd64 .
 ```
 
 For an Arm64 image:
 
 ```
-cd 7.0
-docker build --build-arg=$(cat VERSION) -f Dockerfile.arm64 .
+cd 8.0
+docker build --build-arg VERSION="$(cat VERSION)" -f Dockerfile.arm64 .
 ```
 
 It is planned to keep the Dockerfiles in a state that are directly

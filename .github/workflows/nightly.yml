@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        version: ["main", "7.0", "8.0"]
+        version: ["main", "8.0"]
         arch: ["amd64", "arm64"]
         variant: ["regular", "profiling"]
       fail-fast: false
@@ -58,7 +58,7 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        version: ["main", "7.0", "8.0"]
+        version: ["main", "8.0"]
       fail-fast: false
     steps:
       - uses: actions/checkout@v4
