@@ -24,7 +24,6 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       revision: ${{ steps.check.outputs.revision }}
-      state: ${{ steps.check.outputs.state }}
       changed: ${{ steps.check.outputs.changed }}
     steps:
       - uses: actions/checkout@v4
@@ -40,10 +39,8 @@ jobs:
           echo "revision=$revision" >> "$GITHUB_OUTPUT"
 
           previous=
-          if git show-ref --verify --quiet refs/remotes/origin/build-state; then
-            state=$(git rev-parse refs/remotes/origin/build-state)
-            previous=$(git show "$state:main.sha")
-            echo "state=$state" >> "$GITHUB_OUTPUT"
+          if git cat-file -e origin/build-state:main.sha 2>/dev/null; then
+            previous=$(git show origin/build-state:main.sha)
           fi
           echo "Upstream: $revision; last published: ${previous:-none}"
           if [[ "$revision" != "$previous" ]]; then
@@ -66,24 +63,9 @@ jobs:
   record:
     needs: [check, publish]
     if: needs.check.outputs.changed == 'true'
-    runs-on: ubuntu-24.04
     permissions:
       contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.check.outputs.state || github.sha }}
-      - name: Record the revision after all manifests have been published
-        env:
-          STATE: ${{ needs.check.outputs.state }}
-          REVISION: ${{ needs.check.outputs.revision }}
-        run: |
-          if [[ -z "$STATE" ]]; then
-            git switch --orphan build-state
-          fi
-          echo "$REVISION" > main.sha
-          git add main.sha
-          git -c user.name='github-actions[bot]' \
-              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-              commit -m "Publish Suricata main at $REVISION"
-          git push origin HEAD:refs/heads/build-state
+    uses: ./.github/workflows/record.yml
+    with:
+      file: main.sha
+      value: ${{ needs.check.outputs.revision }}

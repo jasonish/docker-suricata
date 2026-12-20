@@ -230,6 +230,22 @@ from the container.
 
 ## Building
 
+### Scheduled 8.0 updates
+
+Every day at 21:07 UTC, the **Publish Suricata 8.0** workflow checks the
+multi-platform digests of `almalinux:9` and `almalinux/9-base:latest`.
+On the first run or when either digest changes, it rebuilds and publishes
+both variants for amd64 and arm64 using those exact digests. It records
+the bases in `8.0.bases` on the `build-state` branch only after all
+manifests have been published.
+
+Package updates alone won't trigger a build. To pick up a fix before the
+base images change or to publish a new Suricata release, run the workflow
+manually with `push` enabled. With `push` disabled, a manual run builds
+the images without publishing them or updating the recorded digests.
+
+### Local builds
+
 The Dockerfiles and scripts in this repo are designed around building
 multi-architecture container manifests in a somewhat automated
 fashion. Due to this the Dockerfiles are not usable as-is.

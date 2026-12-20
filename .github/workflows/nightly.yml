@@ -1,4 +1,4 @@
-name: nightly
+name: Publish Suricata 8.0
 
 on:
   schedule:
@@ -6,21 +6,84 @@ on:
   workflow_dispatch:
     inputs:
       push:
-        description: "Push 8.0 images and manifests to registries"
+        description: "Publish 8.0 images even if the base images are unchanged"
         type: boolean
         default: false
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: publish-suricata-8.0
+  cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      builder: ${{ steps.check.outputs.builder }}
+      runner: ${{ steps.check.outputs.runner }}
+      changed: ${{ steps.check.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare AlmaLinux images with the last published bases
+        id: check
+        shell: bash
+        run: |
+          # Pin the multi-platform indexes so all four builds use the same bases.
+          resolve() {
+            local image digest
+            image=$(sed -n "s/^ARG $1=//p" 8.0/Dockerfile.amd64)
+            if [[ -z "$image" ]] || ! grep -Fxq "ARG $1=$image" 8.0/Dockerfile.arm64; then
+              echo "::error::Expected the same $1 in both 8.0 Dockerfiles" >&2
+              return 1
+            fi
+            digest=$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$image") || return 1
+            if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "::error::Invalid digest for $image" >&2
+              return 1
+            fi
+            echo "$image@$digest"
+          }
+
+          builder=$(resolve BUILDER_IMAGE)
+          runner=$(resolve RUNNER_IMAGE)
+          echo "builder=$builder" >> "$GITHUB_OUTPUT"
+          echo "runner=$runner" >> "$GITHUB_OUTPUT"
+
+          previous=
+          if git cat-file -e origin/build-state:8.0.bases 2>/dev/null; then
+            previous=$(git show origin/build-state:8.0.bases)
+          fi
+          echo "Current bases: $builder $runner"
+          echo "Last published: ${previous:-none}"
+          if [[ "$builder $runner" != "$previous" ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
   images:
+    needs: check
+    if: needs.check.outputs.changed == 'true' || github.event_name == 'workflow_dispatch'
     permissions:
       contents: read
       packages: write
     uses: ./.github/workflows/images.yml
     with:
       version: "8.0"
-      push: ${{ github.event_name == 'workflow_dispatch' && inputs.push }}
+      builder_image: ${{ needs.check.outputs.builder }}
+      runner_image: ${{ needs.check.outputs.runner }}
+      push: ${{ github.event_name == 'schedule' || inputs.push }}
     secrets: inherit
+
+  record:
+    needs: [check, images]
+    if: needs.check.outputs.changed == 'true' && (github.event_name == 'schedule' || inputs.push)
+    permissions:
+      contents: write
+    uses: ./.github/workflows/record.yml
+    with:
+      file: 8.0.bases
+      value: ${{ format('{0} {1}', needs.check.outputs.builder, needs.check.outputs.runner) }}

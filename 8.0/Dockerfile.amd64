@@ -1,4 +1,7 @@
-FROM almalinux:9 AS builder
+ARG BUILDER_IMAGE=almalinux:9
+ARG RUNNER_IMAGE=almalinux/9-base:latest
+
+FROM ${BUILDER_IMAGE} AS builder
 
 RUN \
         dnf -y update && \
@@ -97,7 +100,7 @@ RUN make install install-conf DESTDIR=/fakeroot
 # next stage.
 RUN rm -rf /fakeroot/var
 
-FROM almalinux/9-base:latest AS runner
+FROM ${RUNNER_IMAGE} AS runner
 
 RUN \
         dnf -y update && \

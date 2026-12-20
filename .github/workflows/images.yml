@@ -8,6 +8,10 @@ on:
         type: string
       revision:
         type: string
+      builder_image:
+        type: string
+      runner_image:
+        type: string
       push:
         required: true
         type: boolean
@@ -49,6 +53,8 @@ jobs:
         working-directory: ${{ inputs.version }}
         env:
           SURICATA_REVISION: ${{ inputs.revision }}
+          BUILDER_IMAGE: ${{ inputs.builder_image }}
+          RUNNER_IMAGE: ${{ inputs.runner_image }}
         run: ../build.sh --arch ${{ matrix.arch }} --variant ${{ matrix.variant }} ${{ inputs.push && '--push' || '' }}
 
   manifest:

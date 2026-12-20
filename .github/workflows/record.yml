@@ -1,0 +1,42 @@
+name: Record published build state
+
+on:
+  workflow_call:
+    inputs:
+      file:
+        required: true
+        type: string
+      value:
+        required: true
+        type: string
+
+jobs:
+  record:
+    # Read the latest state only after acquiring the lock shared by main and 8.0.
+    concurrency: write-build-state
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Record the build after all manifests have been published
+        env:
+          FILE: ${{ inputs.file }}
+          VALUE: ${{ inputs.value }}
+        run: |
+          if git show-ref --verify --quiet refs/remotes/origin/build-state; then
+            git switch --detach origin/build-state
+          else
+            git switch --orphan build-state
+          fi
+          echo "$VALUE" > "$FILE"
+          git add -- "$FILE"
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "Update $FILE after publishing Suricata images"
+          git push origin HEAD:refs/heads/build-state

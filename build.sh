@@ -75,6 +75,12 @@ fi
 BUILT=()
 PUSHED=()
 
+base_args=()
+if [[ "${MAJOR}" = 8.0 && -n "${BUILDER_IMAGE:-}${RUNNER_IMAGE:-}" ]]; then
+    base_args+=(--build-arg "BUILDER_IMAGE=${BUILDER_IMAGE:?}"
+                --build-arg "RUNNER_IMAGE=${RUNNER_IMAGE:?}")
+fi
+
 revision_args=()
 if [[ "${VERSION}" = main && -n "${SURICATA_REVISION:-}" ]]; then
     if [[ ! "${SURICATA_REVISION}" =~ ^[0-9a-f]{40}$ ]]; then
@@ -90,6 +96,7 @@ build() {
     ${DOCKER} build ${NOCACHE} \
               --rm \
               --pull \
+              "${base_args[@]}" \
               "${revision_args[@]}" \
               --build-arg VERSION=${VERSION} \
               --build-arg CORES=${CORES} \
