@@ -75,11 +75,22 @@ fi
 BUILT=()
 PUSHED=()
 
+revision_args=()
+if [[ "${VERSION}" = main && -n "${SURICATA_REVISION:-}" ]]; then
+    if [[ ! "${SURICATA_REVISION}" =~ ^[0-9a-f]{40}$ ]]; then
+        echo "error: SURICATA_REVISION must be a full Git commit SHA" >&2
+        exit 1
+    fi
+    revision_args+=(--build-arg "SURICATA_REVISION=${SURICATA_REVISION}"
+                    --label "org.opencontainers.image.revision=${SURICATA_REVISION}")
+fi
+
 build() {
     configure_args="$1"
     ${DOCKER} build ${NOCACHE} \
               --rm \
               --pull \
+              "${revision_args[@]}" \
               --build-arg VERSION=${VERSION} \
               --build-arg CORES=${CORES} \
               --build-arg CONFIGURE_ARGS="${configure_args}" \

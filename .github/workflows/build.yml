@@ -2,6 +2,10 @@ name: build
 
 on:
   push:
+    branches-ignore:
+      - build-state
+    tags:
+      - "**"
     paths-ignore:
       - "README.md"
   pull_request:

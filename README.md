@@ -2,7 +2,7 @@
 
 ## Docker Tags (Suricata Versions)
 
-- main: The latest code from the git master branch
+- main: The latest published build of [Suricata main](https://github.com/OISF/suricata/tree/main)
 - latest: The latest release version (currently 8.0)
 - 8.0: The latest 8.0 patch release
 

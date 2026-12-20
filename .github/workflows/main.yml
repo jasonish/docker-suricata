@@ -1,0 +1,89 @@
+name: Publish Suricata main
+
+on:
+  schedule:
+    - cron: "17 */4 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild and publish even if upstream main is unchanged"
+        type: boolean
+        default: false
+
+# Keep the architecture tags and manifests from concurrent runs from mixing.
+concurrency:
+  group: publish-suricata-main
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      revision: ${{ steps.check.outputs.revision }}
+      state: ${{ steps.check.outputs.state }}
+      changed: ${{ steps.check.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare upstream main with the last published revision
+        id: check
+        shell: bash
+        run: |
+          revision=$(git ls-remote --exit-code https://github.com/OISF/suricata.git refs/heads/main | cut -f1)
+          [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+
+          previous=
+          if git show-ref --verify --quiet refs/remotes/origin/build-state; then
+            state=$(git rev-parse refs/remotes/origin/build-state)
+            previous=$(git show "$state:main.sha")
+            echo "state=$state" >> "$GITHUB_OUTPUT"
+          fi
+          echo "Upstream: $revision; last published: ${previous:-none}"
+          if [[ "$revision" != "$previous" ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  publish:
+    needs: check
+    if: needs.check.outputs.changed == 'true' || inputs.force
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/images.yml
+    with:
+      version: main
+      revision: ${{ needs.check.outputs.revision }}
+      push: true
+    secrets: inherit
+
+  record:
+    needs: [check, publish]
+    if: needs.check.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.check.outputs.state || github.sha }}
+      - name: Record the revision after all manifests have been published
+        env:
+          STATE: ${{ needs.check.outputs.state }}
+          REVISION: ${{ needs.check.outputs.revision }}
+        run: |
+          if [[ -z "$STATE" ]]; then
+            git switch --orphan build-state
+          fi
+          echo "$REVISION" > main.sha
+          git add main.sha
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "Publish Suricata main at $REVISION"
+          git push origin HEAD:refs/heads/build-state

@@ -77,13 +77,15 @@ RUN mkdir -p /vectorscan-libs && \
     if [ "$(arch)" = "aarch64" ]; then cp -a /usr/lib64/libhs*.so* /vectorscan-libs/; fi
 
 ARG VERSION
+ARG SURICATA_REVISION=main
 
 WORKDIR /src
 
 RUN if [ "${VERSION}" = "main" ]; then \
-        git clone https://github.com/OISF/suricata.git suricata-${VERSION}; \
+        git clone --branch main https://github.com/OISF/suricata.git suricata-${VERSION} && \
+        git -C suricata-${VERSION} checkout "${SURICATA_REVISION}" && \
         (cd suricata-${VERSION}/suricata-update && \
-                curl -L https://github.com/OISF/suricata-update/archive/master.tar.gz | tar zxf - --strip-components=1); \
+                curl -L https://github.com/OISF/suricata-update/archive/master.tar.gz | tar zxf - --strip-components=1) && \
         (cd suricata-${VERSION} && ./autogen.sh); \
 else \
         curl -OL https://www.openinfosecfoundation.org/download/suricata-${VERSION}.tar.gz; \
